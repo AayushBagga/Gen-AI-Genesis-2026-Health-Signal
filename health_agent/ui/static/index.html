@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>HealthSignal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root {
+  --bg: #0c0d0f;
+  --s1: #13151a;
+  --s2: #191c23;
+  --s3: #1f232d;
+  --b1: #222736;
+  --b2: #2d3347;
+  --text: #eceef2;
+  --t2: #8890a4;
+  --t3: #4e5568;
+
+  --g: #22c55e; --g2: rgba(34,197,94,.12); --gb: rgba(34,197,94,.22);
+  --b: #3b82f6; --b2c: rgba(59,130,246,.12); --bb: rgba(59,130,246,.22);
+  --a: #f59e0b; --a2: rgba(245,158,11,.12); --ab: rgba(245,158,11,.22);
+  --r: #ef4444; --r2: rgba(239,68,68,.12); --rb: rgba(239,68,68,.22);
+
+  --accent: var(--g);
+  --accent2: var(--g2);
+  --accentb: var(--gb);
+
+  --fd: 'Instrument Serif', serif;
+  --fu: 'Instrument Sans', sans-serif;
+  --fm: 'IBM Plex Mono', monospace;
+  --ease: cubic-bezier(.4,0,.2,1);
+}
+
+html { background: var(--bg); color: var(--text); font-family: var(--fu); font-size: 15px; }
+body { min-height: 100vh; overflow-x: hidden; }
+
+/* ── AMBIENT BACKGROUND ── */
+.ambient {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  transition: all 1.2s var(--ease);
+}
+.ambient::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 60% 50% at 20% 10%, var(--accent2) 0%, transparent 70%),
+              radial-gradient(ellipse 40% 30% at 80% 80%, var(--accent2) 0%, transparent 70%);
+  transition: all 1.2s var(--ease);
+}
+
+/* ── SHELL ── */
+.shell { position: relative; z-index: 1; max-width: 1160px; margin: 0 auto; padding: 0 24px 100px; }
+
+/* ── TOP BAR ── */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 22px 0 20px;
+  border-bottom: 1px solid var(--b1);
+  margin-bottom: 24px;
+}
+.wordmark { font-family: var(--fd); font-size: 20px; letter-spacing: -.3px; display: flex; align-items: center; gap: 10px; }
+.wordmark em { font-style: italic; color: var(--t2); }
+.tag {
+  font-family: var(--fm); font-size: 9px; letter-spacing: .08em; text-transform: uppercase;
+  background: var(--s2); border: 1px solid var(--b1); color: var(--t3);
+  padding: 2px 7px; border-radius: 3px;
+}
+.status-row { display: flex; align-items: center; gap: 8px; }
+.pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: hb 2.4s ease-in-out infinite; }
+@keyframes hb { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.4);opacity:.6} }
+.status-txt { font-family: var(--fm); font-size: 11px; color: var(--t2); }
+
+/* ── WEATHER STRIP ── */
+.w-strip {
+  display: none; align-items: center; gap: 16px;
+  background: var(--s1); border: 1px solid var(--b1); border-radius: 10px;
+  padding: 12px 18px; margin-bottom: 20px;
+  animation: slideIn .4s var(--ease);
+  border-left: 3px solid var(--b2);
+  transition: border-left-color .4s var(--ease);
+}
+.w-strip.alert-cold { border-left-color: var(--b); }
+.w-strip.alert-warn { border-left-color: var(--a); }
+.w-strip.alert-hot  { border-left-color: var(--r); }
+.w-strip.show { display: flex; }
+@keyframes slideIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+.w-temp { font-family: var(--fd); font-size: 28px; line-height: 1; color: var(--text); }
+.w-meta { flex: 1; }
+.w-loc { font-family: var(--fm); font-size: 9px; color: var(--t3); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 3px; }
+.w-cond { font-size: 13px; color: var(--t2); }
+.w-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill {
+  font-family: var(--fm); font-size: 9px; padding: 3px 8px; border-radius: 3px;
+  text-transform: uppercase; letter-spacing: .06em; border: 1px solid;
+}
+.pill.warn { color: var(--a); background: var(--a2); border-color: var(--ab); }
+.pill.alert { color: var(--r); background: var(--r2); border-color: var(--rb); }
+.pill.info { color: var(--b); background: var(--b2c); border-color: var(--bb); }
+.pill.ok   { color: var(--g); background: var(--g2); border-color: var(--gb); }
+.advisory-strip {
+  font-size: 12px; color: var(--t2); background: var(--s2); border: 1px solid var(--b1);
+  border-radius: 6px; padding: 8px 12px; margin-top: 6px; grid-column: 1/-1;
+}
+
+/* ── CONTROLS BAR ── */
+.ctrl {
+  display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.cf { display: flex; flex-direction: column; gap: 5px; }
+.cl { font-family: var(--fm); font-size: 9px; color: var(--t3); text-transform: uppercase; letter-spacing: .1em; }
+.sel, .ci {
+  appearance: none; background: var(--s1); border: 1px solid var(--b1);
+  color: var(--text); font-family: var(--fu); font-size: 13px;
+  padding: 8px 12px; border-radius: 8px; transition: border-color .2s;
+}
+.sel { padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%234e5568' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 8px center;
+}
+.sel:focus,.ci:focus { outline: none; border-color: var(--b2); }
+.ci { min-width: 120px; }
+.ci::placeholder { color: var(--t3); }
+.sw { flex: 1; min-width: 180px; }
+.sli {
+  width: 100%; height: 2px; appearance: none; background: var(--b1);
+  border-radius: 1px; cursor: pointer; outline: none;
+}
+.sli::-webkit-slider-thumb {
+  appearance: none; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--text); border: 2px solid var(--bg); box-shadow: 0 0 0 3px var(--b1);
+}
+
+/* ── MAIN LAYOUT ── */
+.main { display: grid; grid-template-columns: 1fr 300px; gap: 16px; }
+@media(max-width:840px){.main{grid-template-columns:1fr}}
+
+/* ── CARDS ── */
+.card {
+  background: var(--s1); border: 1px solid var(--b1);
+  border-radius: 14px; padding: 20px; position: relative; overflow: hidden;
+  transition: border-color .5s var(--ease), box-shadow .3s var(--ease);
+}
+.card:not(.hero):hover {
+  box-shadow: 0 4px 32px rgba(0,0,0,.35);
+  border-color: var(--b2);
+}
+.card.accent-border { border-color: var(--accentb); }
+
+/* ── HERO CARD ── */
+.hero { margin-bottom: 14px; }
+.hero-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+.hero::after {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: .4; transition: opacity .5s, background .5s;
+}
+.pat-info {}
+.pat-snap { font-family: var(--fm); font-size: 10px; color: var(--t3); margin-bottom: 4px; }
+.pat-name { font-family: var(--fd); font-size: 28px; line-height: 1.1; margin-bottom: 3px; }
+.pat-sub  { font-size: 13px; color: var(--t2); margin-bottom: 8px; }
+.ctx-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.ctx-chip { font-family: var(--fm); font-size: 9px; padding: 2px 8px; border-radius: 3px; border: 1px solid var(--b1); color: var(--t3); background: var(--s2); }
+.ctx-chip.vd { color: var(--a); background: var(--a2); border-color: var(--ab); }
+
+.risk-block { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.risk-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px; border-radius: 100px; border: 1px solid;
+  font-family: var(--fm); font-size: 10px; letter-spacing: .07em; text-transform: uppercase;
+  transition: all .5s var(--ease);
+}
+.risk-badge.normal { color: var(--g); background: var(--g2); border-color: var(--gb); }
+.risk-badge.low    { color: var(--b); background: var(--b2c); border-color: var(--bb); }
+.risk-badge.mid    { color: var(--a); background: var(--a2); border-color: var(--ab); }
+.risk-badge.high   { color: var(--r); background: var(--r2); border-color: var(--rb); }
+.rdot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.risk-badge.high .rdot { animation: blink 1s ease-in-out infinite; }
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.15}}
+.days-tag {
+  font-family: var(--fm); font-size: 11px; color: var(--t2);
+  background: var(--s2); border: 1px solid var(--b1); padding: 3px 10px; border-radius: 5px;
+  transition: all .3s var(--ease);
+}
+.days-tag.concern { color: var(--a); border-color: var(--ab); background: var(--a2); }
+.days-tag.urgent  { color: var(--r); border-color: var(--rb); background: var(--r2); }
+
+/* ── SEV BAR ── */
+.sev { margin-bottom: 20px; }
+.sev-track { height: 2px; background: var(--b1); border-radius: 1px; overflow: hidden; margin-bottom: 5px; }
+.sev-fill { height: 100%; border-radius: 1px; transition: width .8s var(--ease), background .5s, box-shadow .5s; }
+.sev-fill.glow { box-shadow: 0 0 8px var(--r); }
+.sev-row { display: flex; justify-content: space-between; font-family: var(--fm); font-size: 10px; color: var(--t3); }
+
+/* ── THINK SEQUENCE ── */
+.think {
+  display: none; align-items: center; gap: 10px;
+  padding: 14px 16px; border-radius: 10px;
+  background: var(--s2); border: 1px solid var(--b1);
+  margin-bottom: 14px;
+}
+.think.on { display: flex; animation: fadeUp .3s var(--ease); }
+.think-dots { display: flex; gap: 4px; }
+.think-dots i {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--t2);
+  animation: db 1.2s ease-in-out infinite;
+  display: block;
+}
+.think-dots i:nth-child(2){animation-delay:.2s}
+.think-dots i:nth-child(3){animation-delay:.4s}
+@keyframes db{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1.1)}}
+.think-msg { font-family: var(--fm); font-size: 11px; color: var(--t2); }
+
+/* ── AGENT CARD ── */
+.agent-card {
+  border-radius: 10px; padding: 18px; border: 1px solid;
+  margin-bottom: 14px; transition: all .5s var(--ease);
+  opacity: 0; transform: translateY(6px);
+}
+.agent-card.in { opacity: 1; transform: translateY(0); transition: opacity .4s var(--ease), transform .4s var(--ease), background .5s, border-color .5s; }
+.agent-card.normal { background: var(--g2); border-color: var(--gb); }
+.agent-card.low    { background: var(--b2c); border-color: var(--bb); }
+.agent-card.mid    { background: var(--a2); border-color: var(--ab); }
+.agent-card.high   { background: var(--r2); border-color: var(--rb); }
+.agent-eye {
+  font-family: var(--fm); font-size: 9px; text-transform: uppercase; letter-spacing: .1em;
+  margin-bottom: 10px; opacity: .6;
+}
+.agent-card.normal .agent-eye { color: var(--g); }
+.agent-card.low    .agent-eye { color: var(--b); }
+.agent-card.mid    .agent-eye { color: var(--a); }
+.agent-card.high   .agent-eye { color: var(--r); }
+.agent-text {
+  font-family: var(--fd); font-size: 17px; line-height: 1.75; color: var(--text);
+}
+/* Typewriter cursor */
+.agent-text::after { content: '▋'; font-size: 14px; color: var(--accent); animation: cur .8s step-end infinite; opacity: 0; }
+.agent-text.typing::after { opacity: 1; }
+@keyframes cur{0%,100%{opacity:0}50%{opacity:1}}
+
+/* ── ACCORDION ── */
+.acc { border-top: 1px solid var(--b1); }
+.acc-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 13px 0; cursor: pointer; transition: color .18s;
+  user-select: none;
+}
+.acc-row:hover .acc-title { color: var(--t2); }
+.acc-title { font-family: var(--fm); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--t3); transition: color .18s; }
+.acc-count {
+  font-family: var(--fm); font-size: 10px; color: var(--t3);
+  background: var(--s2); border: 1px solid var(--b1);
+  padding: 1px 7px; border-radius: 3px; margin-left: auto; margin-right: 10px;
+  transition: all .3s var(--ease);
+}
+.acc-row:hover .acc-count {
+  color: var(--t2); border-color: var(--b2);
+}
+.acc-arr { font-size: 10px; color: var(--t3); transition: transform .22s var(--ease); }
+.acc-arr.open { transform: rotate(180deg); }
+.acc-body {
+  overflow: hidden; max-height: 0;
+  transition: max-height .32s var(--ease), opacity .22s;
+  opacity: 0;
+}
+.acc-body.open { max-height: 500px; opacity: 1; }
+.acc-inner { padding-bottom: 12px; }
+
+/* ── LIST ITEMS ── */
+.litem {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 7px 0; border-bottom: 1px solid var(--b1); font-size: 13px; color: var(--t2);
+}
+.litem:last-child { border-bottom: none; padding-bottom: 0; }
+.litem-icon { flex-shrink: 0; margin-top: 2px; font-size: 12px; }
+.li-go   { color: var(--g); }
+.li-warn { color: var(--a); }
+.li-bad  { color: var(--r); }
+
+/* ── STORES ── */
+.store-card {
+  background: var(--s2); border: 1px solid var(--b1); border-radius: 10px;
+  padding: 14px; margin-bottom: 10px; transition: all .2s var(--ease);
+  cursor: pointer;
+}
+.store-card:last-child { margin-bottom: 0; }
+.store-card:hover { border-color: var(--b2); transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.store-card-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.store-logo {
+  width: 34px; height: 34px; border-radius: 8px; background: var(--s3);
+  border: 1px solid var(--b1); display: flex; align-items: center; justify-content: center;
+  font-size: 16px; flex-shrink: 0;
+}
+.store-name { font-family: var(--fm); font-size: 12px; font-weight: 500; color: var(--text); }
+.store-price {
+  margin-left: auto; font-family: var(--fm); font-size: 11px;
+  color: var(--g); background: var(--g2); border: 1px solid var(--gb);
+  padding: 2px 8px; border-radius: 4px;
+}
+.store-product { font-size: 12px; color: var(--t2); margin-bottom: 5px; font-weight: 500; }
+.store-addr { font-family: var(--fm); font-size: 10px; color: var(--t3); margin-bottom: 4px; }
+.store-hours { font-family: var(--fm); font-size: 10px; color: var(--t3); margin-bottom: 6px; }
+.store-why {
+  font-size: 12px; color: var(--t2); line-height: 1.5;
+  padding-top: 7px; border-top: 1px solid var(--b1);
+  display: none;
+}
+.store-card.expanded .store-why { display: block; animation: fadeUp .2s var(--ease); }
+.store-expand-hint { font-family: var(--fm); font-size: 9px; color: var(--t3); margin-top: 4px; text-align: right; }
+
+/* ── ACTION STRIP ── */
+.action-strip {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 16px; border-radius: 10px; border: 1px solid;
+  margin-top: 14px; transition: all .5s var(--ease);
+  opacity: 0; transform: translateY(4px);
+}
+.action-strip.in { opacity: 1; transform: translateY(0); transition: opacity .4s var(--ease) .15s, transform .4s var(--ease) .15s, all .5s; }
+.action-strip.no_action            { background: var(--g2); border-color: var(--gb); }
+.action-strip.insight_notification { background: var(--b2c); border-color: var(--bb); }
+.action-strip.suggest_gp_or_811    { background: var(--a2); border-color: var(--ab); }
+.action-strip.contact_gp_urgently  { background: var(--r2); border-color: var(--rb); }
+.action-ico { font-size: 18px; flex-shrink: 0; }
+.action-txt { font-size: 13px; font-weight: 500; }
+.action-strip.no_action .action-txt            { color: var(--g); }
+.action-strip.insight_notification .action-txt { color: var(--b); }
+.action-strip.suggest_gp_or_811 .action-txt    { color: var(--a); }
+.action-strip.contact_gp_urgently .action-txt  { color: var(--r); }
+
+/* ── SIGNALS ── */
+.sig-section { opacity: 0; transform: translateY(8px); transition: opacity .4s var(--ease) .3s, transform .4s var(--ease) .3s; }
+.sig-section.in { opacity: 1; transform: translateY(0); }
+.sec-label { font-family: var(--fm); font-size: 9px; text-transform: uppercase; letter-spacing: .1em; color: var(--t3); margin-bottom: 12px; }
+.sig-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+@media(max-width:700px){.sig-grid{grid-template-columns:1fr 1fr}}
+
+.sig-card {
+  background: var(--s2); border: 1px solid var(--b1); border-radius: 10px;
+  padding: 13px; cursor: pointer; transition: all .22s var(--ease); position: relative; overflow: hidden;
+}
+.sig-card::before {
+  content: ''; position: absolute; inset: 0; opacity: 0;
+  background: linear-gradient(135deg, var(--accent2) 0%, transparent 60%);
+  transition: opacity .3s;
+}
+.sig-card:hover::before { opacity: 1; }
+.sig-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.sig-card.fh { border-color: var(--rb); }
+.sig-card.fm { border-color: var(--ab); }
+.sig-card.fl { border-color: var(--bb); }
+.sig-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.sig-lbl { font-family: var(--fm); font-size: 9px; color: var(--t3); text-transform: uppercase; letter-spacing: .08em; }
+.trend { font-family: var(--fm); font-size: 10px; font-weight: 500; padding: 2px 5px; border-radius: 3px; }
+.trend.dn { color: var(--r); background: var(--r2); }
+.trend.up { color: var(--g); background: var(--g2); }
+.trend.ft { color: var(--t3); background: var(--s3); }
+.sig-val { font-family: var(--fd); font-size: 22px; color: var(--text); margin-bottom: 1px; }
+.sig-unit { font-family: var(--fm); font-size: 9px; color: var(--t3); margin-bottom: 8px; }
+.spark-wrap { height: 30px; }
+canvas.spk { width: 100%; height: 30px; display: block; }
+/* tooltip */
+.sig-tip {
+  display: none; font-size: 12px; color: var(--t2); line-height: 1.55;
+  padding-top: 10px; border-top: 1px solid var(--b1); margin-top: 8px;
+}
+.sig-tip.open { display: block; animation: fadeUp .2s var(--ease); }
+
+/* ── BW TABLE ── */
+.bw-card { display: none; }
+.bw-card.show { display: block; }
+.bw-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 0; border-bottom: 1px solid var(--b1); font-size: 13px;
+}
+.bw-row:last-child { border-bottom: none; padding-bottom: 0; }
+.bw-name { flex: 1; color: var(--t2); position: relative; cursor: help; }
+.bw-name:hover::after {
+  content: attr(data-ref); position: absolute; left: 0; bottom: calc(100% + 4px);
+  background: var(--s3); border: 1px solid var(--b1); color: var(--t2);
+  font-family: var(--fm); font-size: 10px; padding: 4px 8px; border-radius: 4px;
+  white-space: nowrap; z-index: 10;
+}
+.bw-v { font-family: var(--fm); font-size: 12px; font-weight: 500; min-width: 64px; text-align: right; }
+.bw-s { font-family: var(--fm); font-size: 9px; padding: 2px 6px; border-radius: 3px; text-transform: uppercase; }
+.bw-s.normal     { color: var(--g); background: var(--g2); }
+.bw-s.low,.bw-s.critical_low { color: var(--r); background: var(--r2); }
+.bw-s.high,.bw-s.critical_high { color: var(--a); background: var(--a2); }
+
+/* ── CHAT ── */
+.chat-wrap { margin-top: 16px; border-top: 1px solid var(--b1); padding-top: 16px; opacity: 0; transform: translateY(6px); transition: opacity .4s var(--ease) .45s, transform .4s var(--ease) .45s; }
+.chat-wrap.in { opacity: 1; transform: translateY(0); }
+.chat-hist { max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.chat-hist::-webkit-scrollbar { width: 3px; }
+.chat-hist::-webkit-scrollbar-thumb { background: var(--b2); border-radius: 2px; }
+.cb {
+  padding: 10px 14px; border-radius: 10px; font-size: 13px; line-height: 1.6; max-width: 88%;
+  animation: fadeUp .25s var(--ease);
+}
+.cb.agent { background: var(--s2); border: 1px solid var(--b1); color: var(--t2); align-self: flex-start; font-family: var(--fd); font-size: 15px; }
+.cb.user  { background: var(--s3); border: 1px solid var(--b2); color: var(--text); align-self: flex-end; }
+.chat-row { display: flex; gap: 8px; }
+.chat-in {
+  flex: 1; background: var(--s2); border: 1px solid var(--b1); color: var(--text);
+  font-family: var(--fu); font-size: 13px; padding: 9px 12px; border-radius: 8px;
+  transition: border-color .18s;
+}
+.chat-in:focus { outline: none; border-color: var(--b2); }
+.chat-in::placeholder { color: var(--t3); }
+.chat-btn {
+  background: var(--s3); border: 1px solid var(--b2); color: var(--t2);
+  font-family: var(--fm); font-size: 10px; padding: 9px 14px; border-radius: 8px;
+  cursor: pointer; transition: all .18s; white-space: nowrap;
+}
+.chat-btn:hover { border-color: var(--b2); color: var(--text); }
+.chat-btn:disabled { opacity: .35; cursor: not-allowed; }
+.chat-think { display: none; align-items: center; gap: 6px; padding: 6px 0; }
+.chat-think.on { display: flex; }
+
+/* ── DEMO STEPS ── */
+.demo-step {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 13px; border-radius: 9px; border: 1px solid var(--b1);
+  background: var(--s2); cursor: pointer; transition: all .18s var(--ease);
+  margin-bottom: 8px; font-size: 13px; position: relative; overflow: hidden;
+}
+.demo-step::after {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  background: var(--accent); transform: scaleY(0); transition: transform .22s var(--ease);
+}
+.demo-step:hover { background: var(--s3); border-color: var(--b2); }
+.demo-step:hover::after { transform: scaleY(1); }
+.demo-step.active { background: var(--s3); border-color: var(--b2); }
+.demo-step.active::after { transform: scaleY(1); }
+.ds-day { font-family: var(--fm); font-size: 10px; color: var(--t3); min-width: 36px; }
+.ds-lbl { color: var(--t2); font-size: 12px; }
+.ds-tier {
+  margin-left: auto; font-family: var(--fm); font-size: 9px; padding: 2px 7px;
+  border-radius: 3px; text-transform: uppercase; letter-spacing: .05em;
+}
+.ds-tier.normal { color: var(--g); background: var(--g2); }
+.ds-tier.low    { color: var(--b); background: var(--b2c); }
+.ds-tier.mid    { color: var(--a); background: var(--a2); }
+.ds-tier.high   { color: var(--r); background: var(--r2); }
+
+/* ── UPLOAD ── */
+.upzone {
+  border: 1px dashed var(--b2); border-radius: 9px; padding: 18px;
+  text-align: center; cursor: pointer; transition: all .18s; margin-top: 10px;
+}
+.upzone:hover,.upzone.drag { border-color: var(--t3); background: var(--s2); }
+.upzone input { display: none; }
+.up-lbl { font-size: 12px; color: var(--t2); line-height: 1.6; }
+.up-lbl strong { color: var(--text); }
+.up-tag { font-family: var(--fm); font-size: 9px; background: var(--s3); border: 1px solid var(--b1); color: var(--t3); padding: 2px 7px; border-radius: 3px; display: inline-block; margin-top: 5px; }
+.up-status { font-family: var(--fm); font-size: 11px; color: var(--t2); margin-top: 8px; min-height: 16px; }
+
+/* ── LOADING OVERLAY ── */
+.lov { position: absolute; inset: 0; border-radius: 14px; background: rgba(12,13,15,.8); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .2s; backdrop-filter: blur(3px); z-index: 10; }
+.lov.on { opacity: 1; pointer-events: all; }
+.spinner { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--b1); border-top-color: var(--text); animation: spin .7s linear infinite; }
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── MISC ── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--b1); display: flex; justify-content: space-between; font-family: var(--fm); font-size: 10px; color: var(--t3); }
+</style>
+</head>
+<body>
+
+<!-- ambient light reacts to risk tier -->
+<div class="ambient" id="ambient"></div>
+
+<div class="shell">
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="wordmark">Health<em>Signal</em> <span class="tag">Agentic AI · Canada</span></div>
+  <div class="status-row">
+    <div class="pulse" id="pulse"></div>
+    <span class="status-txt" id="status-txt">Connecting...</span>
+  </div>
+</div>
+
+<!-- WEATHER STRIP -->
+<div class="w-strip" id="wstrip">
+  <div>
+    <div class="w-loc" id="wloc">—</div>
+    <div class="w-temp" id="wtemp">—°C</div>
+    <div class="w-cond" id="wcond">—</div>
+  </div>
+  <div class="w-meta">
+    <div class="w-pills" id="wpills"></div>
+    <div id="wadv"></div>
+  </div>
+</div>
+
+<!-- CONTROLS -->
+<div class="ctrl">
+  <div class="cf">
+    <span class="cl">Patient profile</span>
+    <select class="sel" id="psel">
+      <option value="marcus">Marcus, 52 — Toronto, ON</option>
+      <option value="sarah">Sarah, 34 — Vancouver, BC</option>
+      <option value="baseline">Alex, 29 — Calgary, AB</option>
+    </select>
+  </div>
+  <div class="cf sw">
+    <span class="cl">Day window — <span id="dlbl">Day 7</span></span>
+    <input type="range" class="sli" id="dsli" min="1" max="7" value="7">
+    <div style="display:flex;justify-content:space-between;font-family:var(--fm);font-size:9px;color:var(--t3);margin-top:4px">
+      <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+<div>
+
+  <!-- HERO CARD -->
+  <div class="card hero" id="hero">
+    <div class="lov" id="lov"><div class="spinner"></div></div>
+
+    <div class="hero-top">
+      <div class="pat-info">
+        <div class="pat-snap" id="psnap">—</div>
+        <div class="pat-name" id="pname">Marcus, 52</div>
+        <div class="pat-sub" id="psub">—</div>
+        <div class="ctx-chips" id="ctx"></div>
+      </div>
+      <div class="risk-block">
+        <div class="risk-badge high" id="rbadge"><div class="rdot"></div><span id="rtxt">High risk</span></div>
+        <div class="days-tag" id="dtag">— days</div>
+      </div>
+    </div>
+
+    <!-- Severity -->
+    <div class="sev">
+      <div class="sev-track"><div class="sev-fill" id="sfill" style="width:0%;background:var(--r)"></div></div>
+      <div class="sev-row"><span>Pattern severity</span><span id="spct">—</span></div>
+    </div>
+
+    <!-- Thinking -->
+    <div class="think" id="think">
+      <div class="think-dots"><i></i><i></i><i></i></div>
+      <div class="think-msg" id="thmsg">Analysing signal patterns...</div>
+    </div>
+
+    <!-- Agent explanation -->
+    <div class="agent-card high" id="acard">
+      <div class="agent-eye">Agent reasoning</div>
+      <div class="agent-text" id="atxt"></div>
+    </div>
+
+    <!-- Accordion -->
+    <div class="acc" id="acc">
+      <div class="acc-row" onclick="tog('prev')">
+        <span class="acc-title">Try at home first</span>
+        <span class="acc-count" id="prev-ct">0</span>
+        <span class="acc-arr" id="arr-prev">▾</span>
+      </div>
+      <div class="acc-body" id="prev-body">
+        <div class="acc-inner" id="prev-inner"></div>
+      </div>
+
+      <div class="acc-row" onclick="tog('esc')">
+        <span class="acc-title">When to escalate</span>
+        <span class="acc-count" id="esc-ct">0</span>
+        <span class="acc-arr" id="arr-esc">▾</span>
+      </div>
+      <div class="acc-body" id="esc-body">
+        <div class="acc-inner" id="esc-inner"></div>
+      </div>
+
+      <div class="acc-row" id="store-row" onclick="tog('store')" style="display:none">
+        <span class="acc-title">Where to get it</span>
+        <span class="acc-count" id="store-ct">0</span>
+        <span class="acc-arr" id="arr-store">▾</span>
+      </div>
+      <div class="acc-body" id="store-body">
+        <div class="acc-inner" id="store-inner"></div>
+      </div>
+    </div>
+
+    <!-- Action strip -->
+    <div class="action-strip no_action" id="astrip">
+      <span class="action-ico" id="aico">✓</span>
+      <span class="action-txt" id="atxts">All signals normal.</span>
+    </div>
+
+    <!-- Chat -->
+    <div class="chat-wrap" id="chatwrap">
+      <div class="sec-label">Follow-up</div>
+      <div class="chat-hist" id="chist"></div>
+      <div class="chat-think" id="cthink">
+        <div class="think-dots"><i></i><i></i><i></i></div>
+        <span style="font-family:var(--fm);font-size:10px;color:var(--t2)">Thinking...</span>
+      </div>
+      <div class="chat-row">
+        <input class="chat-in" id="cin" type="text" placeholder="Ask anything — e.g. what should I eat tonight?" maxlength="200">
+        <button class="chat-btn" id="csend" onclick="sendChat()">Ask →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIGNALS -->
+  <div class="sig-section" id="sigsec">
+    <div class="sec-label">Signal breakdown — click any card for detail</div>
+    <div class="sig-grid" id="sgrid"></div>
+  </div>
+
+  <!-- BLOOD WORK -->
+  <div class="card bw-card" id="bwcard" style="margin-top:14px">
+    <div class="sec-label" style="margin-bottom:12px">Blood work results</div>
+    <div id="bwinner"></div>
+  </div>
+
+</div>
+
+<!-- RIGHT -->
+<div>
+  <!-- DEMO -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="sec-label" style="margin-bottom:12px" id="dseq-label">Demo sequence — Marcus, 52</div>
+    <p style="font-size:12px;color:var(--t2);line-height:1.65;margin-bottom:14px" id="dseq-desc">
+      Step through the week to watch the agent catch the pattern as it develops.
+    </p>
+    <div id="dseq"></div>
+  </div>
+
+  <!-- UPLOAD -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="sec-label" style="margin-bottom:10px">Upload blood work</div>
+    <p style="font-size:12px;color:var(--t2);line-height:1.6">Upload a PDF lab report — the agent reads your results and factors them in.</p>
+    <div class="upzone" id="upzone" onclick="document.getElementById('ufile').click()">
+      <input type="file" id="ufile" accept=".pdf">
+      <div class="up-lbl"><strong>Click to upload</strong> or drag a PDF<br><span class="up-tag">LifeLabs · Dynacare · Any Canadian lab</span></div>
+    </div>
+    <div class="up-status" id="upst"></div>
+  </div>
+
+  <!-- ABOUT -->
+  <div class="card">
+    <div class="sec-label" style="margin-bottom:10px">How it works</div>
+    <p style="font-size:13px;color:var(--t2);line-height:1.7;margin-bottom:10px">
+      Monitors <em style="color:var(--text)">9 passive signals</em> from your phone and wearable — plus live Canadian weather, Health Canada advisories, and provincial flu surveillance.
+    </p>
+    <p style="font-size:13px;color:var(--t2);line-height:1.7;margin-bottom:10px">
+      Catches when <em style="color:var(--text)">multiple signals decline together</em> — the difference between a bad day and a real pattern.
+    </p>
+    <p style="font-size:13px;color:var(--t2);line-height:1.7">
+      Province-aware <em style="color:var(--text)">811 guidance</em>, specific Canadian store recs, and a follow-up chat so you can keep asking.
+    </p>
+  </div>
+</div>
+</div>
+
+<div class="footer">
+  <span>HealthSignal — Sun Life Health Hackathon 2026</span>
+  <span>Prevention-first · 9 signals · Live Canadian context</span>
+</div>
+</div>
+
+<script>
+/* ── CONSTANTS ── */
+const PATS = {
+  marcus:  {label:'Marcus, 52',  sub:'Multi-signal decline + blood work'},
+  sarah:   {label:'Sarah, 34',   sub:'Single signal declining + vitamin D risk'},
+  baseline:{label:'Alex, 29',    sub:'All signals healthy'},
+};
+const SMETA = {
+  cardiovascular:{l:'Cardiovascular',u:'HRV ms',   c:'#a855f7',inv:false,tip:'Heart Rate Variability. Higher is better.\nSustained decline = physiological stress or illness onset.'},
+  sleep:         {l:'Sleep',         u:'efficiency',c:'#06b6d4',inv:false,tip:'Time asleep ÷ time in bed.\nBelow 70% for 3+ days is clinically significant.'},
+  activity:      {l:'Activity',      u:'steps',    c:'#3b82f6',inv:false,tip:'Daily step count.\nDecline often precedes or accompanies illness onset.'},
+  nutrition:     {l:'Nutrition',     u:'kcal',     c:'#f59e0b',inv:false,tip:'Caloric intake.\nSustained low intake impairs recovery and immunity.'},
+  screen_time:   {l:'Screen time',   u:'hrs/day',  c:'#ec4899',inv:true, tip:'Daily screen exposure.\nOver 8 hrs correlates with poor sleep onset and anxiety.'},
+  noise_exposure:{l:'Noise',         u:'dB avg',   c:'#f97316',inv:true, tip:'Ambient noise exposure.\nOver 70 dB elevates cortisol and disrupts sleep quality.'},
+  gait_asymmetry:{l:'Gait',          u:'asymm %',  c:'#84cc16',inv:true, tip:'Walking asymmetry.\nOver 5% may indicate fatigue, injury risk, or neurological change.'},
+  spo2:          {l:'SpO₂',          u:'% O₂',     c:'#22d3ee',inv:false,tip:'Blood oxygen saturation.\nBelow 95% warrants monitoring. Below 92% = urgent.'},
+  wrist_temp:    {l:'Wrist temp',    u:'°C Δ',     c:'#fb923c',inv:true, tip:'Temperature deviation from baseline.\nOver 0.8°C = early illness or inflammatory response signal.'},
+};
+const ACFG = {
+  no_action:            {ico:'✓',txt:'All signals within normal range. Monitoring active.'},
+  insight_notification: {ico:'↓',txt:'One signal trending lower. Try the home actions below.'},
+  suggest_gp_or_811:    {ico:'⚕',txt:'Consider calling 811 or speaking with your family doctor.'},
+  contact_gp_urgently:  {ico:'!',txt:'Please contact your doctor or call 811 soon. See escalation criteria.'},
+};
+const TCOL = {normal:'var(--g)',low:'var(--b)',mid:'var(--a)',high:'var(--r)'};
+const DDYS = [3,5,6,7];
+const DLBL = {3:'Pattern starting',5:'Pattern emerging',6:'Pattern clear',7:'Full window'};
+
+/* ── STATE ── */
+let curPat='marcus', curDay=7;
+let demoTiers={}, chatHist=[], lastData=null;
+
+/* ── AMBIENT THEME ── */
+function setTheme(tier) {
+  const map = {normal:'--g2','low':'--b2c',mid:'--a2',high:'--r2'};
+  const col = {normal:'var(--g)',low:'var(--b)',mid:'var(--a)',high:'var(--r)'};
+  document.documentElement.style.setProperty('--accent', col[tier]||col.normal);
+  document.documentElement.style.setProperty('--accent2', `var(${map[tier]||'--g2'})`);
+  document.documentElement.style.setProperty('--accentb', tier==='normal'?'var(--gb)':tier==='low'?'var(--bb)':tier==='mid'?'var(--ab)':'var(--rb)');
+  const pulse = document.getElementById('pulse');
+  pulse.style.background = col[tier];
+}
+
+/* ── ACCORDION ── */
+function tog(id) {
+  const body = document.getElementById(`${id}-body`);
+  const arr  = document.getElementById(`arr-${id}`);
+  const open = body.classList.toggle('open');
+  arr.classList.toggle('open', open);
+}
+function openAcc(id) {
+  const body = document.getElementById(`${id}-body`);
+  const arr  = document.getElementById(`arr-${id}`);
+  if (!body.classList.contains('open')) {
+    body.classList.add('open');
+    arr.classList.add('open');
+  }
+}
+
+/* ── LOADING ── */
+function setLoad(on) { document.getElementById('lov').classList.toggle('on', on); }
+function showThink(on, msg='Analysing signal patterns...') {
+  const t = document.getElementById('think');
+  document.getElementById('thmsg').textContent = msg;
+  t.classList.toggle('on', on);
+}
+
+/* ── WEATHER ── */
+function renderWeather(live) {
+  const strip = document.getElementById('wstrip');
+  if (!live?.weather?.city) { strip.classList.remove('show'); return; }
+  strip.classList.add('show');
+  const w = live.weather;
+  document.getElementById('wloc').textContent  = `${w.city} · Live conditions`;
+  document.getElementById('wtemp').textContent = `${w.temp_celsius}°C`;
+  document.getElementById('wcond').textContent = `${w.condition}  ·  Feels like ${w.feels_like}°C`;
+  strip.classList.remove('alert-cold','alert-warn','alert-hot');
+  if (w.frostbite_risk) strip.classList.add('alert-cold');
+  else if (w.heat_risk || w.high_uv_risk) strip.classList.add('alert-hot');
+  else if (w.advisory) strip.classList.add('alert-warn');
+
+  const pills = document.getElementById('wpills');
+  pills.innerHTML = '';
+  const add = (txt,cls) => { const p=document.createElement('span'); p.className=`pill ${cls}`; p.textContent=txt; pills.appendChild(p); };
+  add(`UV ${w.uv_index}`, w.uv_index>=6?'warn':'ok');
+  add(`AQI ${w.aqi}`,     w.aqi>=5?'warn':'ok');
+  if (live.flu_activity) add(`Flu: ${live.flu_activity}`, live.flu_activity==='low'?'ok':live.flu_activity==='moderate'?'warn':'alert');
+
+  const adv = document.getElementById('wadv');
+  if (w.advisory) {
+    const sev = w.frostbite_risk?'alert':w.high_uv_risk?'warn':'info';
+    adv.innerHTML = `<div class="advisory-strip">⚠ ${w.advisory}</div>`;
+  } else { adv.innerHTML=''; }
+
+  document.getElementById('status-txt').textContent = 'Live context active';
+}
+
+/* ── RISK BADGE ── */
+function renderBadge(tier, days) {
+  const b = document.getElementById('rbadge');
+  b.className = `risk-badge ${tier}`;
+  document.getElementById('rtxt').textContent = tier.charAt(0).toUpperCase()+tier.slice(1)+' risk';
+  const dtag = document.getElementById('dtag');
+  dtag.textContent = days>0?`${days} day${days!==1?'s':''} declining`:'No decline detected';
+  dtag.className = 'days-tag' + (tier==='high'?' urgent':tier==='mid'?' concern':'');
+  setTheme(tier);
+  const hCard = document.getElementById('hero');
+  hCard.classList.toggle('accent-border', tier==='high'||tier==='mid');
+  document.getElementById('sfill').classList.toggle('glow', tier==='high');
+}
+
+/* ── SEVERITY ── */
+function renderSev(sev, tier) {
+  const pct = Math.round(sev*100);
+  document.getElementById('sfill').style.width = pct+'%';
+  document.getElementById('sfill').style.background = TCOL[tier]||'var(--g)';
+  document.getElementById('spct').textContent = pct+'%';
+}
+
+/* ── AGENT TEXT (typewriter) ── */
+let _twInterval = null;
+function typewrite(text, el) {
+  if (_twInterval) { clearInterval(_twInterval); _twInterval = null; }
+  el.textContent = '';
+  el.classList.add('typing');
+  let i = 0;
+  _twInterval = setInterval(() => {
+    if (i < text.length) {
+      el.textContent += text[i];
+      i++;
+    } else {
+      clearInterval(_twInterval);
+      _twInterval = null;
+      el.classList.remove('typing');
+    }
+  }, 14);
+}
+
+function renderAgent(text, tier) {
+  const c = document.getElementById('acard');
+  c.className = `agent-card ${tier}`;
+  setTimeout(() => {
+    c.classList.add('in');
+    const el = document.getElementById('atxt');
+    typewrite(text, el);
+  }, 50);
+}
+
+/* ── ACCORDIONS ── */
+function renderPrev(items, tier) {
+  const inner = document.getElementById('prev-inner');
+  document.getElementById('prev-ct').textContent = items.length;
+  if (!items.length) { inner.innerHTML=`<div class="litem" style="color:var(--t3)">No specific actions needed.</div>`; return; }
+  inner.innerHTML = items.map(a => `<div class="litem"><span class="litem-icon li-go">→</span><span>${a}</span></div>`).join('');
+}
+
+function renderEsc(items, tier) {
+  const inner = document.getElementById('esc-inner');
+  document.getElementById('esc-ct').textContent = items.length;
+  const cls = tier==='high'?'li-bad':'li-warn';
+  if (!items.length) { inner.innerHTML=`<div class="litem" style="color:var(--t3)">No immediate escalation criteria.</div>`; return; }
+  inner.innerHTML = items.map(e => `<div class="litem"><span class="litem-icon ${cls}">!</span><span>${e}</span></div>`).join('');
+}
+
+function renderStores(recs) {
+  const row   = document.getElementById('store-row');
+  const inner = document.getElementById('store-inner');
+  if (!recs?.length) { row.style.display='none'; return; }
+  row.style.display = 'flex';
+  document.getElementById('store-ct').textContent = recs.length;
+
+  inner.innerHTML = recs.map((s, i) => {
+    const isObj = typeof s === 'object';
+    const emoji   = isObj ? (s.emoji || '💊') : ['💊','🛒','🛍','🏥'][i%4];
+    const store   = isObj ? s.store   : s.split(' — ')[0];
+    const product = isObj ? s.product : (s.split(' — ')[1] || s);
+    const price   = isObj ? s.price   : '';
+    const addr    = isObj ? s.address : '';
+    const hours   = isObj ? s.hours   : '';
+    const why     = isObj ? s.why     : '';
+
+    return `<div class="store-card" onclick="this.classList.toggle('expanded')">
+      <div class="store-card-top">
+        <div class="store-logo">${emoji}</div>
+        <div>
+          <div class="store-name">${store}</div>
+          ${addr ? `<div class="store-addr">📍 ${addr.split('/')[0].trim()}</div>` : ''}
+        </div>
+        ${price ? `<span class="store-price">${price}</span>` : ''}
+      </div>
+      <div class="store-product">${product}</div>
+      ${hours ? `<div class="store-hours">🕐 ${hours}</div>` : ''}
+      ${why ? `<div class="store-why">${why}</div><div class="store-expand-hint">Click to ${'{'}why ? 'hide' : 'show'{'}'} details</div>` : ''}
+    </div>`;
+  }).join('');
+
+  // Fix the ternary in template (can't nest template literals with ternary easily)
+  inner.querySelectorAll('.store-card').forEach(c => {
+    const hint = c.querySelector('.store-expand-hint');
+    if (hint) {
+      c.addEventListener('click', () => {
+        hint.textContent = c.classList.contains('expanded') ? 'Click to hide details' : 'Click for details';
+      });
+      hint.textContent = 'Click for details';
+    }
+  });
+}
+
+/* ── ACTION STRIP ── */
+function renderAction(action) {
+  const cfg = ACFG[action]||ACFG.no_action;
+  const el  = document.getElementById('astrip');
+  el.className = `action-strip ${action}`;
+  setTimeout(() => el.classList.add('in'), 80);
+  document.getElementById('aico').textContent  = cfg.ico;
+  document.getElementById('atxts').textContent = cfg.txt;
+}
+
+/* ── CONTEXT CHIPS ── */
+function renderCtx(ctx) {
+  const el = document.getElementById('ctx');
+  el.innerHTML = '';
+  if (!ctx?.province) return;
+  const c1 = document.createElement('span');
+  c1.className = 'ctx-chip'; c1.textContent = `${ctx.city||''}, ${ctx.province_name||ctx.province}`;
+  el.appendChild(c1);
+  if (ctx.vitamin_d_risk) {
+    const c2 = document.createElement('span');
+    c2.className = 'ctx-chip vd'; c2.textContent = 'Vitamin D risk';
+    el.appendChild(c2);
+  }
+}
+
+/* ── SPARKLINES ── */
+function drawSpk(canvas, vals, color) {
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio||1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w*dpr; canvas.height = h*dpr; ctx.scale(dpr,dpr);
+  if (!vals||vals.length<2) return;
+  const mn=Math.min(...vals)*.96, mx=Math.max(...vals)*1.04, rng=mx-mn||1;
+  const xs=w/(vals.length-1);
+  const yf=v=>h-((v-mn)/rng)*h*.82-h*.09;
+  ctx.beginPath(); ctx.moveTo(0,yf(vals[0]));
+  vals.forEach((v,i)=>{if(i>0)ctx.lineTo(i*xs,yf(v));});
+  ctx.lineTo((vals.length-1)*xs,h); ctx.lineTo(0,h); ctx.closePath();
+  const g=ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,color+'22'); g.addColorStop(1,color+'00');
+  ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0,yf(vals[0]));
+  vals.forEach((v,i)=>{if(i>0)ctx.lineTo(i*xs,yf(v));});
+  ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.stroke();
+  const lx=(vals.length-1)*xs, ly=yf(vals[vals.length-1]);
+  ctx.beginPath(); ctx.arc(lx,ly,2.5,0,Math.PI*2); ctx.fillStyle=color; ctx.fill();
+}
+
+function renderSignals(hist, decl, tier) {
+  const grid = document.getElementById('sgrid');
+  grid.innerHTML = '';
+  const ord = ['cardiovascular','sleep','activity','nutrition','spo2','wrist_temp','gait_asymmetry','screen_time','noise_exposure'];
+  ord.forEach(name => {
+    const vals = hist[name]; if (!vals) return;
+    const m = SMETA[name]||{l:name,u:'',c:'#888',inv:false,tip:''};
+    const isD = decl.includes(name);
+    const fc  = isD?(tier==='high'?'fh':tier==='mid'?'fm':'fl'):'';
+    const today = vals[vals.length-1]??0;
+    const base  = vals.reduce((a,b)=>a+b,0)/vals.length;
+    const raw   = (today-base)/(base||1);
+    const pct   = Math.round(Math.abs(raw)*100);
+    const worse = m.inv?raw>0.05:raw<-0.05;
+    const better= m.inv?raw<-0.05:raw>0.05;
+    const tcls  = worse?'dn':better?'up':'ft';
+    const tstr  = m.inv?(raw>0?`+${pct}%`:`-${pct}%`):(raw<0?`-${pct}%`:`+${pct}%`);
+    const todStr= name==='sleep'?(today*100).toFixed(0)+'%'
+      :name==='wrist_temp'?(today>=0?'+':'')+today.toFixed(1)+'°C'
+      :name==='spo2'?today+'%'
+      :Number.isInteger(today)?today.toLocaleString():today.toFixed(1);
+
+    const card = document.createElement('div');
+    card.className = `sig-card ${fc}`;
+    card.innerHTML = `
+      <div class="sig-head">
+        <span class="sig-lbl">${m.l}</span>
+        <span class="trend ${tcls}">${tstr}</span>
+      </div>
+      <div class="sig-val">${todStr}</div>
+      <div class="sig-unit">${m.u}</div>
+      <div class="spark-wrap"><canvas class="spk" id="spk-${name}"></canvas></div>
+      <div class="sig-tip" id="tip-${name}">${m.tip}</div>`;
+    card.addEventListener('click', () => {
+      const t = document.getElementById(`tip-${name}`);
+      t.classList.toggle('open');
+    });
+    grid.appendChild(card);
+  });
+
+  requestAnimationFrame(() => {
+    ord.forEach(name => {
+      const c = document.getElementById(`spk-${name}`);
+      if (!c||!hist[name]) return;
+      const isD  = decl.includes(name);
+      const col  = isD?TCOL[tier]:(SMETA[name]?.c||'#888');
+      drawSpk(c, hist[name], col);
+    });
+  });
+}
+
+/* ── BLOOD WORK ── */
+function renderBW(bw) {
+  const card = document.getElementById('bwcard');
+  if (!bw?.length) { card.classList.remove('show'); return; }
+  card.classList.add('show');
+  document.getElementById('bwinner').innerHTML = bw.map(m => `
+    <div class="bw-row">
+      <span class="bw-name" data-ref="Normal: ${m.low_ref}–${m.high_ref} ${m.unit}">${m.name}</span>
+      <span class="bw-v" style="color:${m.status==='normal'?'var(--t2)':m.status.includes('high')?'var(--a)':'var(--r)'}">${m.value} ${m.unit}</span>
+      <span class="bw-s ${m.status}">${m.status.replace('_',' ')}</span>
+    </div>`).join('');
+}
+
+/* ── DEMO SEQUENCE ── */
+async function prefetch(pat) {
+  pat = pat || curPat;
+  const tmp = {};
+  for (const d of DDYS) {
+    try {
+      const r = await fetch(`/api/run?patient=${pat}&day=${d}`);
+      tmp[d] = (await r.json()).risk_tier;
+    } catch {}
+  }
+  demoTiers = tmp;
+  renderDSeq();
+}
+
+function renderDSeq() {
+  const el = document.getElementById('dseq');
+  el.innerHTML = '';
+  const p = PATS[curPat];
+  const labelEl = document.getElementById('dseq-label');
+  const descEl  = document.getElementById('dseq-desc');
+  if (labelEl) labelEl.textContent = `Day sequence — ${p.label}`;
+  if (descEl)  descEl.textContent  = curPat==='marcus'
+    ? 'Step through the week to watch the agent catch the pattern as it develops.'
+    : `Step through the week to see how ${p.label.split(',')[0]}'s signals change over time.`;
+  DDYS.forEach(d => {
+    const tier   = demoTiers[d]||'normal';
+    const active = curPat===curPat&&curDay===d;
+    const s = document.createElement('div');
+    s.className = `demo-step${active?' active':''}`;
+    s.innerHTML = `<span class="ds-day">Day ${d}</span><span class="ds-lbl">${DLBL[d]}</span><span class="ds-tier ${tier}">${tier}</span>`;
+    s.addEventListener('click', () => {
+      document.getElementById('dsli').value=d;
+      document.getElementById('dlbl').textContent=`Day ${d}`;
+      curDay=d; load();
+    });
+    el.appendChild(s);
+  });
+}
+
+/* provinces managed per-patient profile */
+
+/* ── UPLOAD ── */
+function setupUpload() {
+  const zone=document.getElementById('upzone');
+  const inp=document.getElementById('ufile');
+  const st=document.getElementById('upst');
+  zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drag')});
+  zone.addEventListener('dragleave',()=>zone.classList.remove('drag'));
+  zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag');if(e.dataTransfer.files[0])up(e.dataTransfer.files[0])});
+  inp.addEventListener('change',e=>{if(e.target.files[0])up(e.target.files[0])});
+
+  async function up(file) {
+    if(!file.name.endsWith('.pdf')){st.textContent='PDF files only.';return}
+    st.textContent='Reading lab report...';
+    const fd=new FormData(); fd.append('file',file);
+    try {
+      const r=await fetch('/api/upload',{method:'POST',body:fd});
+      const d=await r.json();
+      if(d.success){st.textContent=`Extracted ${d.markers?.length||0} markers.`;renderBW(d.markers||[])}
+      else st.textContent='Could not parse: '+(d.error||'error');
+    } catch { st.textContent='Upload failed.'; }
+  }
+}
+
+/* ── CHAT ── */
+function addBubble(role, text) {
+  const hist = document.getElementById('chist');
+  const b = document.createElement('div');
+  b.className = `cb ${role}`; b.textContent = text;
+  hist.appendChild(b);
+  hist.scrollTop = hist.scrollHeight;
+  chatHist.push({role, content: text});
+}
+
+async function sendChat() {
+  const inp = document.getElementById('cin');
+  const btn = document.getElementById('csend');
+  const q   = inp.value.trim();
+  if (!q||!lastData) return;
+  addBubble('user', q);
+  inp.value=''; btn.disabled=true;
+  document.getElementById('cthink').classList.add('on');
+  try {
+    const r = await fetch('/api/chat', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({patient:curPat,day:curDay,
+        initial_explanation:document.getElementById('atxt').textContent,
+        user_question:q, conversation_history:chatHist.slice(-6)})
+    });
+    const d = await r.json();
+    addBubble('agent', d.response||'Sorry, could not generate a response.');
+  } catch { addBubble('agent','Connection error.'); }
+  finally { document.getElementById('cthink').classList.remove('on'); btn.disabled=false; }
+}
+
+/* ── PROGRESSIVE REVEAL ── */
+function reveal(tier) {
+  // Reset
+  ['acard','astrip','chatwrap'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('in');
+  });
+  document.getElementById('sigsec').classList.remove('in');
+
+  setTimeout(() => document.getElementById('acard').classList.add('in'), 100);
+  setTimeout(() => document.getElementById('astrip').classList.add('in'), 280);
+  setTimeout(() => document.getElementById('sigsec').classList.add('in'), 460);
+  setTimeout(() => document.getElementById('chatwrap').classList.add('in'), 640);
+
+  // Auto-open relevant accordion
+  if (tier==='mid'||tier==='high') setTimeout(()=>openAcc('prev'), 700);
+  if (tier==='high') setTimeout(()=>openAcc('esc'), 850);
+}
+
+/* ── MAIN LOAD ── */
+async function load() {
+  setLoad(true);
+  chatHist=[];
+  document.getElementById('chist').innerHTML='';
+  renderDSeq();
+
+  const THINK_MSGS = [
+    'Analysing 7-day signal patterns...',
+    'Correlating with Canadian health context...',
+    'Generating prevention-first advice...',
+  ];
+  let ti=0;
+  showThink(true, THINK_MSGS[ti]);
+  const tmr = setInterval(()=>{ ti=(ti+1)%THINK_MSGS.length; showThink(true, THINK_MSGS[ti]); }, 800);
+
+  try {
+    const params = new URLSearchParams({patient:curPat,day:curDay});
+
+    const data = await (await fetch(`/api/run?${params}`)).json();
+    lastData = data;
+
+    clearInterval(tmr);
+    showThink(false);
+
+    const p = PATS[curPat];
+    document.getElementById('pname').textContent = p.label;
+    document.getElementById('psub').textContent  = p.sub;
+    document.getElementById('psnap').textContent = data.snapshot_label||'';
+
+    renderBadge(data.risk_tier, data.days_of_concern);
+    renderSev(data.severity, data.risk_tier);
+    renderCtx(data.context);
+    renderAgent(data.agent_explanation, data.risk_tier);
+    renderPrev(data.prevention_actions||[], data.risk_tier);
+    renderEsc(data.escalation_criteria||[], data.risk_tier);
+    renderStores(data.live_context?.store_recs);
+    renderAction(data.action);
+    renderWeather(data.live_context);
+    renderSignals(data.signal_history, data.declining_signals, data.risk_tier);
+    renderBW(data.blood_work);
+    reveal(data.risk_tier);
+
+    demoTiers[curDay]=data.risk_tier; renderDSeq();
+    document.getElementById('status-txt').textContent = data.live_context?.fetched_ok ? 'Live context active' : 'Monitoring active';
+
+  } catch(e) {
+    clearInterval(tmr);
+    showThink(false);
+    document.getElementById('atxt').textContent = 'Could not load. Make sure app.py is running on port 5000.';
+    document.getElementById('acard').classList.add('in');
+  } finally { setLoad(false); }
+}
+
+/* ── EVENTS ── */
+document.getElementById('psel').addEventListener('change', e => {
+  curPat=e.target.value;
+  demoTiers={};
+  prefetch(curPat);
+  load();
+});
+document.getElementById('dsli').addEventListener('input', e=>{
+  curDay=parseInt(e.target.value);
+  document.getElementById('dlbl').textContent=`Day ${curDay}`;
+  load();
+});
+document.getElementById('cin').addEventListener('keydown', e=>{ if(e.key==='Enter') sendChat(); });
+
+/* ── INIT ── */
+prefetch();
+setupUpload();
+load();
+</script>
+</body>
+</html>
